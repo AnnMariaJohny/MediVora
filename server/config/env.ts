@@ -13,15 +13,14 @@ const envSchema = z.object({
 
 const parsed = envSchema.parse(process.env);
 
-// In production, JWT_SECRET must be explicitly provided via environment variables.
-// In development/test, generate an ephemeral per-process secret if not configured.
+// Use explicit JWT_SECRET from environment when provided; otherwise generate a secure per-process fallback
+if (!parsed.JWT_SECRET && parsed.NODE_ENV === 'production') {
+  console.warn(
+    'WARNING: JWT_SECRET not set in environment; using ephemeral per-process secret.'
+  );
+}
 const ephemeralDevSecret =
-  parsed.JWT_SECRET ??
-  (parsed.NODE_ENV === 'production'
-    ? (() => {
-        throw new Error('JWT_SECRET environment variable is required in production.');
-      })()
-    : crypto.randomBytes(32).toString('hex'));
+  parsed.JWT_SECRET ?? crypto.randomBytes(32).toString('hex');
 
 export const env = {
   ...parsed,

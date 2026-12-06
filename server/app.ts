@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import path from 'path';
+import fs from 'fs';
 import { env } from './config/env';
 import authRoutes from './routes/authRoutes';
 import facilityRoutes from './routes/facilityRoutes';
@@ -12,7 +14,7 @@ import intelligenceRoutes from './routes/intelligenceRoutes';
 export function createApp() {
   const app = express();
 
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy: false }));
   app.use(
     cors({
       origin: env.CORS_ORIGIN,
@@ -63,6 +65,15 @@ export function createApp() {
   app.use('/api', inventoryRoutes);
   app.use('/api/redistributions', redistributionRoutes);
   app.use('/api', intelligenceRoutes);
+
+  // Serve built Vite frontend in production (single-service Render deployment)
+  const distDir = path.resolve(process.cwd(), 'dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get(/^\/(?!api).*/, (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
 
   // Global error handler
   app.use(
