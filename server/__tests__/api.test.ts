@@ -227,9 +227,29 @@ describe('MediVora Multi-Hospital Backend API & Scale Tests', () => {
       expect(overview.status).toBe(200);
       expect(overview.body.totalFacilities).toBe(600);
 
-      // Reset back to 6 facilities for clean baseline
-      await dataStore.resetWithScale(6);
-    },
-    20000
-  );
+    // Reset back to 6 facilities for clean baseline
+    await dataStore.resetWithScale(6);
+  },
+  20000
+);
+
+  it('includes security headers and completes procurement workflow end-to-end', async () => {
+    const healthRes = await request(app).get('/api/health');
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers['x-content-type-options']).toBe('nosniff');
+
+    const procList = await request(app)
+      .get('/api/procurement')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(procList.status).toBe(200);
+    expect(procList.body.items.length).toBeGreaterThan(0);
+
+    const first = procList.body.items[0];
+    const appRes = await request(app)
+      .post(`/api/procurement/${first.id}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: first.recommendedQuantity });
+    expect(appRes.status).toBe(200);
+    expect(appRes.body.procurement.status).toBe('approved');
+  });
 });

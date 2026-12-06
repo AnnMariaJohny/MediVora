@@ -14,7 +14,12 @@ import intelligenceRoutes from './routes/intelligenceRoutes';
 export function createApp() {
   const app = express();
 
-  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    })
+  );
   const allowedOrigins = new Set([
     ...env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
     'https://medi-vora.vercel.app',
@@ -33,6 +38,16 @@ export function createApp() {
 
   // Rate limiting (relaxed in test environment)
   if (env.NODE_ENV !== 'test') {
+    app.use(
+      '/api/auth/login',
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 30,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Too many login attempts. Please try again later.' },
+      })
+    );
     app.use(
       '/api/',
       rateLimit({
@@ -77,7 +92,14 @@ export function createApp() {
   // Serve built Vite frontend in production (single-service Render deployment)
   const distDir = path.resolve(process.cwd(), 'dist');
   if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
+    app.use(
+      '/assets',
+      express.static(path.join(distDir, 'assets'), {
+        maxAge: '365d',
+        immutable: true,
+      })
+    );
+    app.use(express.static(distDir, { maxAge: '1h' }));
     app.get(/^\/(?!api).*/, (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });

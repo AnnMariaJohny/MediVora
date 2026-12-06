@@ -187,6 +187,7 @@ export const InventoryPage: React.FC = () => {
           <select
             value={facilityFilter}
             onChange={(e) => setFacilityFilter(e.target.value)}
+            aria-label="Filter inventory by facility"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
           >
             <option value="ALL">All Facilities</option>
@@ -199,6 +200,7 @@ export const InventoryPage: React.FC = () => {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filter inventory by category"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
           >
             <option value="ALL">All Categories</option>
@@ -211,6 +213,7 @@ export const InventoryPage: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter inventory by stock status"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
           >
             <option value="ALL">All Stock Statuses</option>

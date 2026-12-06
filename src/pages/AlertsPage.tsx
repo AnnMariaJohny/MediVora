@@ -30,6 +30,7 @@ export const AlertsPage: React.FC = () => {
           <select
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value)}
+            aria-label="Filter alerts by severity"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
           >
             <option value="ALL">All Severities ({alerts.length})</option>

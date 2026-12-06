@@ -4,9 +4,14 @@ import { Sidebar } from './components/layout/Sidebar';
 import { TopNav } from './components/layout/TopNav';
 import { AIAnalysisReportModal } from './components/modals/AIAnalysisReportModal';
 import { LoginModal } from './components/auth/LoginModal';
-import { CinematicIntro } from './components/intro/CinematicIntro';
 import { ScrollProgressBar } from './components/ui/ScrollEffects';
 import { CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
+
+const CinematicIntro = lazy(() =>
+  import('./components/intro/CinematicIntro').then((m) => ({
+    default: m.CinematicIntro,
+  }))
+);
 
 const OverviewDashboard = lazy(() =>
   import('./pages/OverviewDashboard').then((m) => ({ default: m.OverviewDashboard }))
@@ -100,7 +105,11 @@ const AppShell: React.FC = () => {
   };
 
   if (showIntro) {
-    return <CinematicIntro onComplete={handleCompleteIntro} />;
+    return (
+      <Suspense fallback={<div className="h-screen w-screen bg-sky-50" />}>
+        <CinematicIntro onComplete={handleCompleteIntro} />
+      </Suspense>
+    );
   }
 
   return (

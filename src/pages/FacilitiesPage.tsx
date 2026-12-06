@@ -159,6 +159,7 @@ export const FacilitiesPage: React.FC = () => {
           <select
             value={regionFilter}
             onChange={(e) => setRegionFilter(e.target.value)}
+            aria-label="Filter facilities by zone"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
           >
             <option value="ALL">All Zones</option>
@@ -171,6 +172,7 @@ export const FacilitiesPage: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter facilities by health status"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white text-slate-700"
           >
             <option value="ALL">All Health Statuses</option>

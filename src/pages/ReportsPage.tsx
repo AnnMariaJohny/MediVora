@@ -161,6 +161,7 @@ export const ReportsPage: React.FC = () => {
           <select
             value={reportType}
             onChange={(e) => setReportType(e.target.value as ReportType)}
+            aria-label="Select report type"
             className="px-3 py-2 text-sm font-semibold border border-slate-200 rounded-lg bg-white text-navy-900"
           >
             <option value="facility">Facility-Wise Inventory Report</option>
@@ -174,6 +175,7 @@ export const ReportsPage: React.FC = () => {
           <select
             value={facilityFilter}
             onChange={(e) => setFacilityFilter(e.target.value)}
+            aria-label="Filter report by facility"
             className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
           >
             <option value="ALL">All Facilities</option>
