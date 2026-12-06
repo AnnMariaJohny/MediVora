@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f0f7ff;
+    color: #0f172a;
+  }
+}
+
+/* Clinical Frosted Glassmorphism */
+.clinical-glass {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(186, 230, 253, 0.75);
+  box-shadow: 0 8px 28px rgba(14, 116, 144, 0.06);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Cinematic Intro Keyframes */
+@keyframes capsuleLevitate {
+  0%, 100% {
+    transform: translateY(0px) rotate(-38deg) scale(1);
+  }
+  50% {
+    transform: translateY(-14px) rotate(-33deg) scale(1.03);
+  }
+}
+
+@keyframes goldPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 22px rgba(250, 204, 21, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 0 42px rgba(250, 204, 21, 0.75));
+  }
+}
+
+@keyframes streamDash {
+  0% {
+    stroke-dashoffset: 1200;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes titleReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(10px);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0px);
+    filter: blur(0px);
+  }
+}
+
+@keyframes pageFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+}
+
+.animate-capsule-levitate {
+  animation: capsuleLevitate 4.8s ease-in-out infinite;
+}
+
+.animate-gold-pulse {
+  animation: goldPulse 2.6s ease-in-out infinite;
+}
+
+.animate-stream-dash {
+  stroke-dasharray: 220 60;
+  animation: streamDash 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-title-reveal {
+  animation: titleReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-page-in {
+  animation: pageFadeIn 0.4s ease-out forwards;
+}
+
+/* Print-friendly report styling */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-container {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}

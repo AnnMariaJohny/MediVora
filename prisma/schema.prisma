@@ -1,0 +1,411 @@
+// MediVora AI — Multi-Hospital PostgreSQL Schema (17 Relational Entities)
+// Supports 600+ independent healthcare facilities with strict facility isolation,
+// atomic stock reservations, and full inventory movement & audit history.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  NETWORK_ADMIN
+  HOSPITAL_ADMIN
+  INVENTORY_MANAGER
+  FACILITY_MANAGER
+  READ_ONLY_AUDITOR
+}
+
+enum RiskLevel {
+  Critical
+  High
+  Medium
+  Low
+  Healthy
+}
+
+enum TransferStatus {
+  proposed
+  approved
+  in_transit
+  completed
+  rejected
+}
+
+enum ProcurementStatus {
+  recommended
+  approved
+  ordered
+  received
+  dismissed
+}
+
+// 1. Facilities
+model Facility {
+  id            String   @id @default(cuid())
+  facilityCode  String   @unique
+  name          String
+  location      String
+  region        String
+  type          String
+  contactPerson String
+  contactEmail  String
+  contactPhone  String
+  bedCapacity   Int      @default(100)
+  isActive      Boolean  @default(true)
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users               User[]
+  batches             InventoryBatch[]
+  consumptionHistory  ConsumptionHistory[]
+  movements           InventoryMovement[]
+  outboundTransfers   RedistributionTransfer[] @relation("SourceFacility")
+  inboundTransfers    RedistributionTransfer[] @relation("DestFacility")
+  procurementOrders   ProcurementOrder[]
+  forecastSnapshots   ForecastSnapshot[]
+  alerts              Alert[]
+  transitFrom         FacilityTransit[]        @relation("TransitFrom")
+  transitTo           FacilityTransit[]        @relation("TransitTo")
+
+  @@index([region, isActive])
+  @@index([isDemo])
+}
+
+// 2. Users
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  roleId       String
+  facilityId   String?  // Null only for Network Administrators
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  role      Role       @relation(fields: [roleId], references: [id])
+  facility  Facility?  @relation(fields: [facilityId], references: [id], onDelete: SetNull)
+  auditLogs AuditLog[]
+
+  @@index([facilityId])
+  @@index([roleId])
+}
+
+// 3. Roles and Permissions
+model Role {
+  id          String           @id @default(cuid())
+  name        RoleName         @unique
+  description String
+  permissions RolePermission[]
+  users       User[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique // e.g., "inventory:write", "transfer:approve"
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+// 4. Medicines (Common Network Catalogue)
+model Medicine {
+  id           String   @id @default(cuid())
+  medicineCode String   @unique
+  name         String
+  genericName  String
+  category     String
+  unit         String
+  unitCost     Decimal  @db.Decimal(10, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  batches            InventoryBatch[]
+  consumptionHistory ConsumptionHistory[]
+  movements          InventoryMovement[]
+  transferItems      TransferItem[]
+  procurementItems   ProcurementItem[]
+  forecastSnapshots  ForecastSnapshot[]
+
+  @@index([category])
+  @@index([name, genericName])
+}
+
+// 8. Suppliers
+model Supplier {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  contactEmail    String?
+  contactPhone    String?
+  defaultLeadDays Int      @default(4)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  batches           InventoryBatch[]
+  procurementOrders ProcurementOrder[]
+}
+
+// 5. Inventory Batches (Facility + Medicine specific, non-negative, reservation-safe)
+model InventoryBatch {
+  id            String   @id @default(cuid())
+  facilityId    String
+  medicineId    String
+  supplierId    String?
+  batchNumber   String
+  quantity      Int
+  reservedQty   Int      @default(0)
+  minStockLevel Int      @default(20)
+  leadTimeDays  Int      @default(4)
+  expiryDate    DateTime
+  receivedDate  DateTime @default(now())
+  unitCost      Decimal  @db.Decimal(10, 2)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  facility      Facility            @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  medicine      Medicine            @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  supplier      Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  movements     InventoryMovement[]
+  transferItems TransferItem[]
+
+  @@unique([facilityId, medicineId, batchNumber])
+  @@index([facilityId, medicineId])
+  @@index([expiryDate])
+}
+
+// 6. Consumption History (90-day+ daily records per facility & medicine)
+model ConsumptionHistory {
+  id         String   @id @default(cuid())
+  facilityId String
+  medicineId String
+  date       DateTime @db.Date
+  units      Decimal  @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
+
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@unique([facilityId, medicineId, date])
+  @@index([facilityId, medicineId, date])
+}
+
+// 7. Inventory Movements (Immutable ledger of every stock change)
+model InventoryMovement {
+  id           String   @id @default(cuid())
+  facilityId   String
+  medicineId   String
+  batchId      String?
+  movementType String   // RECEIPT | CONSUMPTION | ADJUSTMENT | TRANSFER_OUT | TRANSFER_IN | RESERVE | RELEASE
+  quantityDelta Int
+  balanceAfter Int
+  referenceId  String?
+  actorUserId  String?
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  facility Facility        @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  medicine Medicine        @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  batch    InventoryBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([facilityId, createdAt])
+  @@index([batchId])
+}
+
+// 9. Redistribution Transfers (Idempotent, concurrency-safe)
+model RedistributionTransfer {
+  id                     String         @id @default(cuid())
+  idempotencyKey         String         @unique
+  sourceFacilityId       String
+  destinationFacilityId  String
+  status                 TransferStatus @default(proposed)
+  shortageUrgency        RiskLevel
+  transportDurationHours Decimal        @db.Decimal(5, 2)
+  expirySuitability      String
+  reason                 String
+  expectedImpact         String
+  approvedBy             String?
+  rejectionReason        String?
+  dispatchedAt           DateTime?
+  receivedAt             DateTime?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  sourceFacility      Facility       @relation("SourceFacility", fields: [sourceFacilityId], references: [id])
+  destinationFacility Facility       @relation("DestFacility", fields: [destinationFacilityId], references: [id])
+  items               TransferItem[]
+
+  @@index([sourceFacilityId, status])
+  @@index([destinationFacilityId, status])
+}
+
+// 10. Transfer Items
+model TransferItem {
+  id               String @id @default(cuid())
+  transferId       String
+  medicineId       String
+  sourceBatchId    String
+  suggestedQty     Int
+  approvedQty      Int
+  dispatchedQty    Int    @default(0)
+  receivedQty      Int    @default(0)
+
+  transfer    RedistributionTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  medicine    Medicine               @relation(fields: [medicineId], references: [id])
+  sourceBatch InventoryBatch         @relation(fields: [sourceBatchId], references: [id])
+
+  @@index([transferId])
+  @@index([sourceBatchId])
+}
+
+// 11. Procurement Orders
+model ProcurementOrder {
+  id                String            @id @default(cuid())
+  facilityId        String
+  supplierId        String
+  status            ProcurementStatus @default(recommended)
+  urgency           RiskLevel
+  estimatedTotalCost Decimal          @db.Decimal(12, 2)
+  reason            String
+  approvedBy        String?
+  orderedAt         DateTime?
+  receivedAt        DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  facility Facility          @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  supplier Supplier          @relation(fields: [supplierId], references: [id])
+  items    ProcurementItem[]
+
+  @@index([facilityId, status])
+}
+
+// 12. Procurement Items
+model ProcurementItem {
+  id               String  @id @default(cuid())
+  procurementId    String
+  medicineId       String
+  recommendedQty   Int
+  approvedQty      Int
+  unitCost         Decimal @db.Decimal(10, 2)
+
+  procurement ProcurementOrder @relation(fields: [procurementId], references: [id], onDelete: Cascade)
+  medicine    Medicine         @relation(fields: [medicineId], references: [id])
+
+  @@index([procurementId])
+}
+
+// 13. Forecast Snapshots (Precomputed by background jobs for 600-hospital scale)
+model ForecastSnapshot {
+  id                                String    @id @default(cuid())
+  facilityId                        String
+  medicineId                        String
+  currentStock                      Int
+  usableStock                       Int
+  minStockLevel                     Int
+  weightedDailyConsumption          Decimal   @db.Decimal(10, 2)
+  baselineDailyConsumption          Decimal   @db.Decimal(10, 2)
+  daysUntilStockout                 Decimal   @db.Decimal(10, 1)
+  predictedStockoutDate             DateTime
+  leadTimeDays                      Int
+  replenishmentArrivesBeforeStockout Boolean
+  riskLevel                         RiskLevel
+  riskScore                         Int
+  forecast7d                        Int
+  forecast14d                       Int
+  forecast30d                       Int
+  confidence                        Int
+  reason                            String
+  recommendedAction                 String
+  computedAt                        DateTime  @default(now())
+
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@unique([facilityId, medicineId])
+  @@index([riskLevel, riskScore])
+}
+
+// 14. Alerts
+model Alert {
+  id         String   @id @default(cuid())
+  facilityId String?
+  medicineId String?
+  severity   String   // critical | warning | opportunity | info
+  category   String
+  title      String
+  message    String
+  isRead     Boolean  @default(false)
+  targetPage String
+  createdAt  DateTime @default(now())
+
+  facility Facility? @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@index([facilityId, isRead])
+  @@index([severity])
+}
+
+// 15. AI Decision Records
+model AIDecisionRecord {
+  id                 String   @id @default(cuid())
+  title              String
+  priority           String
+  actionType         String
+  medicineName       String
+  affectedFacilities Json
+  supportingData     Json
+  riskExplanation    String
+  recommendedAction  String
+  expectedImpact     String
+  confidence         Int
+  uncertaintyNote    String
+  targetPage         String
+  createdAt          DateTime @default(now())
+
+  @@index([priority, actionType])
+}
+
+// 16. Audit Logs
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actorRole   String
+  actorName   String
+  facilityId  String?
+  category    String
+  action      String
+  details     String
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([facilityId, createdAt])
+  @@index([category])
+}
+
+// 17. Facility Transit Information
+model FacilityTransit {
+  id            String  @id @default(cuid())
+  fromFacilityId String
+  toFacilityId   String
+  durationHours Decimal @db.Decimal(5, 2)
+  distanceKm    Decimal @db.Decimal(7, 2)
+
+  fromFacility Facility @relation("TransitFrom", fields: [fromFacilityId], references: [id], onDelete: Cascade)
+  toFacility   Facility @relation("TransitTo", fields: [toFacilityId], references: [id], onDelete: Cascade)
+
+  @@unique([fromFacilityId, toFacilityId])
+}
