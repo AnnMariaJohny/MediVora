@@ -27,6 +27,7 @@ export interface BackendUser {
 }
 
 const TOKEN_STORAGE_KEY = 'medivora_jwt_token';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 class ApiError extends Error {
   status: number;
@@ -67,7 +68,7 @@ async function requestJSON<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
   const data = await res.json().catch(() => ({}));
 
   if (res.status === 401) {

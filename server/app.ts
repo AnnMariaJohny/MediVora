@@ -15,9 +15,17 @@ export function createApp() {
   const app = express();
 
   app.use(helmet({ contentSecurityPolicy: false }));
+  const allowedOrigins = new Set([
+    ...env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
+    'https://medi-vora.vercel.app',
+    'http://localhost:5173',
+  ]);
   app.use(
     cors({
-      origin: env.CORS_ORIGIN,
+      origin: (origin, cb) => {
+        if (!origin || allowedOrigins.has(origin)) cb(null, true);
+        else cb(new Error('CORS origin not allowed'));
+      },
       credentials: true,
     })
   );
